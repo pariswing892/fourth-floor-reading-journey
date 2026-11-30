@@ -134,7 +134,8 @@ function photoCaption(i,j){
   const p=draft.floors[i].photos[j];
   return textEscape(p.src&&typeof p.caption==='string'?p.caption:FLOORS[i].subjects[j]);
 }
-function swatch(i){return '<i class="swatch" style="--tone:'+palette(i,draft.floors[i].tone,scheme).main+'"></i>';}
+function floorPalette(i){return palette(i,draft.floors[i].tone,scheme,draft.bTitle);}
+function swatch(i){return '<i class="swatch" style="--tone:'+floorPalette(i).main+'"></i>';}
 function render(){
   updateEditionLinks();el('compareHint').hidden=!comparingEditions;
   const f=draft.floors[floor], overview=mode==='overview',detail=mode==='detail';
@@ -147,6 +148,7 @@ function render(){
     button.setAttribute('aria-pressed',String(matches));
   });
   document.querySelectorAll('[data-b-title]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bTitle===(draft.bTitle||'sweep')));
+  if(scheme==='B'&&draft.bTitle==='plain')el('legacyB').open=true;
   el('cTitles').hidden=scheme!=='C';
   el('titleFace').value=draft.faceByEdition[titleEdition(scheme,draft.cTitle)];
   document.querySelectorAll('[data-c-title]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cTitle===(draft.cTitle||'fold')));
@@ -155,7 +157,7 @@ function render(){
   const rows=(overview?[0,1,2,3]:[floor]).map(i=>{
     const svg=banner(draft,i,scheme,opts);
     if(!overview)return '<div class="artView">'+svg+'</div>';
-    return '<div class="floorRow"><div class="rowMeta"><span>'+swatch(i)+FLOORS[i].name+'　／　'+FLOORS[i].color+'</span><small>'+[0,1].map(j=>photoCaption(i,j)).join('　·　')+'</small></div><button class="artButton" data-floor="'+i+'" aria-label="查看'+FLOORS[i].name+'全幅">'+svg+'</button></div>';
+    return '<div class="floorRow"><div class="rowMeta"><span>'+swatch(i)+FLOORS[i].name+'　／　'+floorPalette(i).color+'</span><small>'+[0,1].map(j=>photoCaption(i,j)).join('　·　')+'</small></div><button class="artButton" data-floor="'+i+'" aria-label="查看'+FLOORS[i].name+'全幅">'+svg+'</button></div>';
   }).join('');
   el('view').innerHTML='<div class="sheet" style="width:'+zoom*100+'%">'+rows+'</div>';
   el('scale').textContent=zoom*100+'%';el('minus').disabled=zoom<=1;el('plus').disabled=zoom>=4;
@@ -174,7 +176,7 @@ function populateEditor(){
   const f=draft.floors[floor];
   el('level').innerHTML=draft.floors.map((v,i)=>'<option value="'+i+'">'+FLOORS[i].name+'　'+textEscape(v.title)+'</option>').join('');
   el('level').value=floor;el('headline').value=f.title;el('titleHint').textContent='';
-  el('tone').innerHTML=['標準','濃調','亮調'].map((s,j)=>'<option value="'+j+'">'+FLOORS[floor].color+'　·　'+s+'</option>').join('');
+  el('tone').innerHTML=['標準','濃調','亮調'].map((s,j)=>'<option value="'+j+'">'+floorPalette(floor).color+'　·　'+s+'</option>').join('');
   el('tone').value=f.tone;el('font').value=f.size;el('fontOut').value=Number((headlineSize(f)/2).toFixed(1))+' 吋';el('track').value=f.spacing;el('trackOut').value=titleSpacing(f,scheme)/2+' 吋';
   el('margin').value=draft.safe;el('bleed').value=draft.bleed;
   elementControls(f);
@@ -447,7 +449,7 @@ document.addEventListener('click',e=>{
       url.searchParams.set('title',draft.bTitle);
       history.replaceState(null,'',url);
     }
-    changed();
+    changed();populateEditor();
   }
   if(b.dataset.cTitle){draft.cTitle=b.dataset.cTitle;changed();}
   if(b.dataset.floor!==undefined)selectFloor(Number(b.dataset.floor));

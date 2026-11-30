@@ -81,22 +81,22 @@ function captionLayers(elements,p,styles){
     const rule=left+enWidth*scale+gap/2;
     const edge=left-25;
     // A single warm paper edge carries both captions over every colourway.
-    svg+=`<path data-layer="caption-paper" d="M${edge-23} 116Q${edge-11} 112 ${edge} 100Q${edge+10} 91 ${edge+34} 91H${W-edge-34}Q${W-edge-10} 91 ${W-edge} 100Q${W-edge+11} 112 ${W-edge+23} 116Z" fill="#fff8e9"/>`;
+    svg+=`<path data-layer="caption-paper" d="M${edge-23} 116Q${edge-11} 112 ${edge} 100Q${edge+10} 91 ${edge+34} 91H${W-edge-34}Q${W-edge-10} 91 ${W-edge} 100Q${W-edge+11} 112 ${W-edge+23} 116Z" fill="${p.captionInk?p.mist:'#fff8e9'}"/>`;
     const caption=(part,value,x,y,size,family,weight,italic,anchor,ink)=>{
       const style=styles[part]||{};
       const face=style.face;
       const text=`<text data-face="${face||'auto'}" x="${x}" y="${y}" text-anchor="${anchor}" font-weight="${face==='seki'?700:weight}" font-family="${face?TYPE_FACES[face][1]:family}" font-size="${size*(style.scale??100)/100}" font-style="${italic?'italic':'normal'}" fill="${ink}">${textEscape(value)}</text>`;
       return movableType(part,style,text);
     };
-    if(en)svg+='<g data-layer="english">'+caption('english',en,left+enWidth*scale,110,19*scale,latin,400,true,'end','#613621')+'</g>';
-    if(gap)svg+=`<path data-layer="caption-rule" d="M${rule} 96v13" stroke="#ad794b" stroke-width="1.2"/>`;
+    if(en)svg+='<g data-layer="english">'+caption('english',en,left+enWidth*scale,110,19*scale,latin,400,true,'end',p.captionInk??'#613621')+'</g>';
+    if(gap)svg+=`<path data-layer="caption-rule" d="M${rule} 96v13" stroke="${p.captionInk?p.main:'#ad794b'}" stroke-width="1.2"/>`;
     if(words){
       const {zh,en:translation}=elements.unity;
       const start=rule+gap/2;
       const offset=zh?.trim()?copyMeasure.measureText(zh+'　').width*scale:0;
       svg+='<g data-layer="unity">'+
-        (zh?.trim()?caption('unityZh',zh,start,108,15*scale,chinese,600,false,'start','#614839'):'')+
-        (translation?.trim()?caption('unityEn',translation,start+offset,108,15*scale,chinese,600,false,'start','#614839'):'')+'</g>';
+        (zh?.trim()?caption('unityZh',zh,start,108,15*scale,chinese,600,false,'start',p.captionInk??'#614839'):'')+
+        (translation?.trim()?caption('unityEn',translation,start+offset,108,15*scale,chinese,600,false,'start',p.captionInk??'#614839'):'')+'</g>';
     }
   }
   const tag=elements.note;
@@ -132,9 +132,22 @@ function tint(a,b,weight){
   const hex=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-weight)+parseInt(b.slice(i,i+2),16)*weight).toString(16).padStart(2,'0'));
   return '#'+hex.join('');
 }
-function palette(i,level,scheme){
+// The four facade colours are ordered from roof to ground.
+const INDIGO_FLOORS=[
+  {color:'翠綠',main:'#40A452',ink:'#164A32',accent:'#D5EA95'},
+  {color:'青綠',main:'#008C80',ink:'#074C50',accent:'#9FE6CD'},
+  {color:'湖藍',main:'#2488BD',ink:'#15456A',accent:'#ABE3EE'},
+  {color:'靛藍',main:'#4556A0',ink:'#282E60',accent:'#B3C6F1'}
+];
+function palette(i,level,scheme,bTitle){
+  if(scheme==='B'&&bTitle==='indigo'){
+    const base=INDIGO_FLOORS[i];
+    const main=level===0?base.main:tint(base.main,level===1?base.ink:'#FFFFFF',.17);
+    return {...base,main,dark:tint(main,base.ink,.48),pale:tint(main,'#F8FBF5',.72),
+      mist:tint(main,'#FFFFFF',.93),stock:tint(main,'#FFFFFF',.78),captionInk:base.ink};
+  }
   const paper=scheme==='C', main=(paper?FLOORS[i].paperTones:FLOORS[i].tones)[level];
-  return {main, ink:tint(main,'#17132A',.61), dark:tint(main,'#20112D',.38),
+  return {color:FLOORS[i].color,main, ink:tint(main,'#17132A',.61), dark:tint(main,'#20112D',.38),
     pale:tint(main,'#FFF9EC',paper ? .54 : .75),mist:tint(main,'#FFFCF3',paper ? .81 : .93),accent:FLOORS[i].accent};
 }
 // Read font metrics from the same SVG engine used to display the editable text.
@@ -308,10 +321,10 @@ function strokes(s,p){
   return '<g fill="'+p.main+'" opacity=".85"><path d="M463 19l61 -17h43l-73 13 22 -1 -45 8Z"/><path d="M486 24l50 -10 -30 10Z"/></g><path d="M527 95q8 -5 20 -21q-5 13 -7 24q-5 -5 -13 -3Z" fill="'+p.accent+'"/>';
 }
 
-const B_TITLES={plain:'原版白字',sweep:'揮筆題字・樓層色',reference:'揮筆題字・暖白'};
+const B_TITLES={plain:'原版白字',sweep:'揮筆題字・樓層色',reference:'揮筆題字・暖白',indigo:'揮筆題字・青出於藍'};
 function brushTitlePanel(p,reference){
   // Keep the bristle breaks outside the four glyphs, even at the largest tracking.
-  const stock=reference?tint('#FFF7DF',p.mist,.18):tint(p.main,'#FFFFFF',.53);
+  const stock=reference?tint('#FFF7DF',p.mist,.18):(p.stock??tint(p.main,'#FFFFFF',.53));
   return `<g data-layer="title-panel" data-layout="sweep">
     <path fill="${p.ink}" d="M493 32l93-19 388-8 83 4-86 20 38-2-35 65-81 14-338 6-60-4 31-12-19 1 33-34Z"/>
     <path fill="${p.accent}" d="M503 26l102-20 175-4-90 10-125 15-51 14 18-10-43 8Zm368 75 120-17 59-16-24 13 26-5-73 24-120 11Z"/>
@@ -332,7 +345,7 @@ function photoSeams(s,p){
 }
 let scope=0;
 function banner(d,i,scheme,{region=null,safety=false,center=false,cTitle=d.cTitle||'fold',bTitle=d.bTitle||'sweep'}={}){
-  const f=d.floors[i],p=palette(i,f.tone,scheme),light=scheme==='A',prefix='v'+(++scope);
+  const f=d.floors[i],p=palette(i,f.tone,scheme,bTitle),light=scheme==='A',prefix='v'+(++scope);
   const extra=safety?d.bleed*2:0;
   let x=-extra,y=-extra,w=W+2*extra,h=H+2*extra;
   if(region!==null){[x,w]=REGIONS[region];if(region===0)x-=extra;if(region!==1)w+=extra;}

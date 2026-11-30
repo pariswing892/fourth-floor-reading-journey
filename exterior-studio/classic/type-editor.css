@@ -8,3 +8,7 @@
 #view.typeEditing [data-type-part] { cursor: grab; user-select: none; pointer-events: bounding-box; }
 #view.typeEditing [data-type-part]:active { cursor: grabbing; }
 #view.typeEditing [data-type-part].typeSelected text { outline: 1px dashed #198392; outline-offset: 2px; }
+
+#bTitles, #bTitles .schemes { flex-wrap: wrap; }
+#legacyB summary { cursor: pointer; font-size: 13px; }
+#legacyB[open] button { margin-top: 4px; }
