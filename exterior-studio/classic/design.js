@@ -42,7 +42,14 @@ function visiblePhotos(f){
   const elements=f.elements??defaultElements(f.title);
   return f.photos.filter((_,side)=>elements[side?'right':'left']);
 }
-function headlineSize(f){
+function hasBilingualBrush(elements,scheme,bTitle){
+  return scheme==='B' && bTitle!=='plain' && Boolean(elements?.english?.trim());
+}
+function hasUnityText(elements){
+  return Boolean(elements.unity?.zh?.trim() || elements.unity?.en?.trim());
+}
+function headlineSize(f,scheme,bTitle){
+  if(hasBilingualBrush(f.elements,scheme,bTitle))return f.size*(hasUnityText(f.elements) ? .30 : .43);
   const e=f.elements;
   return e?.english||e?.unity?.zh||e?.unity?.en?f.size*.59:f.size;
 }
@@ -62,6 +69,45 @@ const TYPE_FACES={
 };
 function movableType(part,style={},markup){
   return `<g data-type-part="${part}" transform="translate(${(style.x??0)*2} ${(style.y??0)*2})">${markup}</g>`;
+}
+// Keep the Chinese anchor at the trim centre. Size the English by its visible
+// ink (including descenders), rather than treating Latin and CJK ems as equal.
+function bilingualBrushCaptions(elements,p,styles,headline,headlineFace){
+  copyMeasure.font='700 '+headline.size+'px '+TYPE_FACES[headlineFace][1];
+  const glyphs=copyMeasure.measureText(headline.title);
+  const target=Math.min(34,glyphs.actualBoundingBoxAscent+glyphs.actualBoundingBoxDescent);
+  const en=elements.english.trim(),style=styles.english||{};
+  const family=style.face?TYPE_FACES[style.face][1]:"Georgia,'Times New Roman',serif";
+  const weight=style.face==='seki'?700:400;
+  copyMeasure.font='italic '+weight+' 100px '+family;
+  const m=copyMeasure.measureText(en);
+  const base=Math.min(target/Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent),510/Math.max(1,m.width));
+  const factor=base*(style.scale??100)/100;
+  const ink=p.captionInk??p.ink;
+  const text=(part,value,attrs,style)=>movableType(part,style,'<text data-face="'+(style.face||'auto')+'" '+attrs+' fill="'+ink+'">'+textEscape(value)+'</text>');
+  const stacked=hasUnityText(elements);
+  const half=Math.min(268,Math.max(stacked?220:98,m.width*factor/2+18));
+  const top=stacked?72:77;
+  const y=(stacked?86:96)+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)*factor/2;
+  let svg=`<path data-layer="caption-paper" d="M${774-half-18} 116Q${774-half-7} 108 ${774-half} 90Q${774-half+5} ${top} ${774-half+23} ${top}H${774+half+18}Q${774+half+8} 85 ${774+half} 103Q${774+half-5} 116 ${774+half-18} 116Z" fill="${p.captionInk?p.mist:'#fff8e9'}"/>`;
+  svg+='<g data-layer="english">'+text('english',en,`x="774" y="${y}" text-anchor="middle" font-size="${100*factor}" font-family="${family}" font-style="italic" font-weight="${weight}"`,style)+'</g>';
+  const tokens=[['unityZh',elements.unity?.zh],['unityEn',elements.unity?.en]].filter(([,v])=>v?.trim()).map(([part,value])=>{
+    const style=styles[part]||{},family=style.face?TYPE_FACES[style.face][1]:FONTS;
+    const size=11.5*(style.scale??100)/100,weight=style.face==='seki'?700:600;
+    copyMeasure.font=weight+' '+size+'px '+family;
+    return {part,value,style,family,size,weight,width:copyMeasure.measureText(value).width};
+  });
+  if(tokens.length){
+    const gap=tokens.length>1?10:0;
+    const fit=Math.min(1,(400-gap)/Math.max(1,tokens.reduce((sum,t)=>sum+t.width,0)));
+    let x=774-(gap+tokens.reduce((sum,t)=>sum+t.width*fit,0))/2;
+    svg+='<g data-layer="unity">'+tokens.map(t=>{
+      const part=text(t.part,t.value,`x="${x}" y="111" font-family="${t.family}" font-weight="${t.weight}" font-size="${t.size*fit}"`,t.style);
+      x+=t.width*fit+gap;
+      return part;
+    }).join('')+'</g>';
+  }
+  return svg;
 }
 function captionLayers(elements,p,styles){
   const font='Arial, PingFang HK, sans-serif';
@@ -362,14 +408,18 @@ function banner(d,i,scheme,{region=null,safety=false,center=false,cTitle=d.cTitl
   const elements=f.elements??defaultElements(f.title);
   const edition=titleEdition(scheme,cTitle),styles=f.typeStyles?.[edition]||{};
   const head=styles.headline||{};
-  const typeFloor={...f,size:headlineSize({...f,elements})*(head.scale??100)/100};
+  const typeFloor={...f,size:headlineSize({...f,elements},scheme,bTitle)*(head.scale??100)/100};
   const titlePanel=sweep?brushTitlePanel(p,reference):press?letterpressPanel(typeFloor,p):scheme==='C'?paperTitlePanel(p,i):'';
   const secondInk=reference?tint(p.main,p.ink,.54):tint(tint(p.main,p.ink,.65),'#17132A',.23);
   const inks=sweep?[headlineInk,headlineInk,secondInk,secondInk]:press?[headlineInk,p.ink,headlineInk,p.ink]:null;
   const mirrored=part=>part+'<g transform="translate(1548 116) rotate(180)">'+part+'</g>';
   const slots=f.photos.map((photo,j)=>elements[j?'right':'left']?picture(i,j,scheme,p,photo,prefix+(j?'r':'l')):'').join('');
   const artwork='<g data-layer="ribbons">'+mirrored(wing)+'</g>'+slots+(elements.accents?'<g data-layer="accents">'+mirrored(stroke)+photoSeams(scheme,p)+'</g>':'')+titlePanel;
-  const design='<g clip-path="url(#'+prefix+'trim)"><rect data-layer="ground" width="'+W+'" height="'+H+'" fill="url(#'+prefix+'bg)"/>'+artwork+captionLayers(elements,p,styles)+movableType('headline',head,titleLayer(typeFloor,headlineInk,scheme,inks,head.face||d.faceByEdition[edition]))+'</g>';
+  const face=head.face||d.faceByEdition[edition];
+  const captions=hasBilingualBrush(elements,scheme,bTitle)
+    ?bilingualBrushCaptions(elements,p,styles,typeFloor,face)+captionLayers({note:elements.note},p,styles)
+    :captionLayers(elements,p,styles);
+  const design='<g clip-path="url(#'+prefix+'trim)"><rect data-layer="ground" width="'+W+'" height="'+H+'" fill="url(#'+prefix+'bg)"/>'+artwork+captions+movableType('headline',head,titleLayer(typeFloor,headlineInk,scheme,inks,face))+'</g>';
   const m=d.safe*2,guide=safety?'<g data-guide="production" fill="none" stroke-width="1.5"><rect x="'+(-extra+.5)+'" y="'+(-extra+.5)+'" width="'+(W+2*extra-1)+'" height="'+(H+2*extra-1)+'" stroke="#B62868"/><rect x=".5" y=".5" width="1547" height="115" stroke="#28374A"/><rect x="'+m+'" y="'+m+'" width="'+(W-2*m)+'" height="'+(H-2*m)+'" stroke="#087A69" stroke-dasharray="7 4"/></g>':'';
   return '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+textEscape(f.title)+'　方案 '+scheme+'" width="'+w+'" height="'+h+'" viewBox="'+[x,y,w,h].join(' ')+'">'+defs+(extra?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#FAE4ED"/>':'')+design+guide+(center?'<path data-guide="center" d="M774 0v116M0 58h1548" stroke="#04A9B7" stroke-width="1.5" stroke-dasharray="6 3"/>':'')+'</svg>';
 }

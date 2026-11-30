@@ -177,7 +177,7 @@ function populateEditor(){
   el('level').innerHTML=draft.floors.map((v,i)=>'<option value="'+i+'">'+FLOORS[i].name+'　'+textEscape(v.title)+'</option>').join('');
   el('level').value=floor;el('headline').value=f.title;el('titleHint').textContent='';
   el('tone').innerHTML=['標準','濃調','亮調'].map((s,j)=>'<option value="'+j+'">'+floorPalette(floor).color+'　·　'+s+'</option>').join('');
-  el('tone').value=f.tone;el('font').value=f.size;el('fontOut').value=Number((headlineSize(f)/2).toFixed(1))+' 吋';el('track').value=f.spacing;el('trackOut').value=titleSpacing(f,scheme)/2+' 吋';
+  el('tone').value=f.tone;el('font').value=f.size;el('fontOut').value=Number((headlineSize(f,scheme,draft.bTitle)/2).toFixed(1))+' 吋';el('track').value=f.spacing;el('trackOut').value=titleSpacing(f,scheme)/2+' 吋';
   el('margin').value=draft.safe;el('bleed').value=draft.bleed;
   elementControls(f);
   const groups=sharedPhotos();
@@ -226,7 +226,7 @@ el('elementList').oninput=e=>{
   const f=draft.floors[floor];
   if(part)f.elements[k][part]=e.target.value;
   else f.elements[k]=e.target.value;
-  el('fontOut').value=Number((headlineSize(f)/2).toFixed(1))+' 吋';
+  el('fontOut').value=Number((headlineSize(f,scheme,draft.bTitle)/2).toFixed(1))+' 吋';
   changed(true);
 };
 
@@ -473,7 +473,7 @@ function updateTitle(){
 el('headline').oninput=e=>{if(!e.isComposing)updateTitle();};el('headline').oncompositionend=updateTitle;
 el('tone').onchange=e=>{draft.floors[floor].tone=Number(e.target.value);changed();};
 for(const [id,key,out] of [['font','size','fontOut'],['track','spacing','trackOut']]){
-  el(id).oninput=e=>{const v=Number(e.target.value);draft.floors[floor][key]=v;el(out).value=(key==='spacing'?titleSpacing(draft.floors[floor],scheme):headlineSize(draft.floors[floor]))/2+' 吋';changed();};
+  el(id).oninput=e=>{const v=Number(e.target.value);draft.floors[floor][key]=v;el(out).value=(key==='spacing'?titleSpacing(draft.floors[floor],scheme):headlineSize(draft.floors[floor],scheme,draft.bTitle))/2+' 吋';changed();};
 }
 for(const [id,key] of [['margin','safe'],['bleed','bleed']]){
   el(id).onchange=e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n)||!e.target.validity.valid){e.target.value=draft[key];status('請使用欄位所示範圍與步距。');return;}draft[key]=n;el('safety').checked=true;changed();};
